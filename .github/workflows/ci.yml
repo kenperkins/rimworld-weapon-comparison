@@ -71,3 +71,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The ruleset on main requires only this gate, so adding or renaming jobs never needs a
+  # ruleset change, and a failed image build blocks the merge like a failed test.
+  ci-ok:
+    needs: [test, image]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "::error::A CI job failed or was cancelled"; exit 1 ;;
+          esac
